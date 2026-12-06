@@ -18,36 +18,12 @@ The scan only reads. Updates are downloaded and installed only when you click a 
 
 Get `PCDoc.exe` (or `PCDoc-<version>-win.zip`, which adds the README) from [Releases](../../releases) and run it. It asks for administrator rights once.
 
-PCDoc was called **PC Audit** up to version 0.4.4. On first run, PCDoc moves the old `Documents\PC Audit reports` and `Downloads\PC Audit` folders to their new names, so the scan history, dismissals and downloads carry over.
-
-Requirements: Windows 10 or 11. .NET Framework 4.8 and Windows PowerShell 5.1 are built in. The report window uses the Microsoft Edge WebView2 Runtime, which comes with Windows 11 and current Windows 10; without it the report opens in an Edge window.
-
-The EXE is not code-signed yet, so SmartScreen may warn the first time ("More info" > "Run anyway").
-
-The same scan also runs as plain PowerShell: see [`scripts/README.md`](scripts/README.md).
-
-## Repository layout
-
-| Path | What it is |
-|---|---|
-| `src/` | The Windows app (WinForms, .NET Framework 4.8, C# 5): progress window, report viewer (WebView2), download/install and dismiss handling |
-| `scripts/` | The scanner (`Invoke-PCDoc.ps1`), the download/install helper (`Invoke-PCDocAction.ps1`) and the report template. Embedded in the EXE at build time |
-| `lib/` | Microsoft WebView2 SDK files (Microsoft.Web.WebView2 1.0.3856.49, redistributable), embedded in the EXE |
-| `build/` | Windows resources (manifest, icon, version info) and the Linux build script |
-
 ## Build
 
 **Windows**: run `build-windows.cmd`. It uses the C# compiler that ships with Windows, so nothing needs installing. Output: `dist\PCDoc.exe`.
 
 **Linux** (Mono): `build/build-linux-mono.sh`.
 
-**GitHub Actions**: `.github/workflows/build.yml` builds the EXE on a Windows runner for every push to `main`. When a release is published it attaches `PCDoc.exe`, `PCDoc-<version>-win.zip` and `SHA256SUMS.txt` to the release, with a build-provenance attestation. To attach a build to an existing release, run the workflow by hand (Actions > Build PCDoc.exe > Run workflow) and enter the release tag.
-
-To sign the EXE: `signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /a dist\PCDoc.exe`
-
-## Version bump
-
-Change `Version` and the assembly attributes in `src/PCDoc.cs` and `$ToolVersion` in `scripts/Invoke-PCDoc.ps1`, then regenerate the resources with `python build/mkres.py <version>.0 build/app.ico build/app.res`.
 
 ## License
 
