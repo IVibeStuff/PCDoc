@@ -328,6 +328,8 @@ function filterBox(placeholder, onChange, extra = '') {
   div.addEventListener('input', onChange); div.addEventListener('change', onChange);
   return div;
 }
+/* Placeholder driver dates (Intel's 1968-07-18 and similar): shown as "no date", with the reason on hover */
+const unsetDate = d => `<span class="muted" title="The maker set ${esc(d)} as a placeholder date so Windows ranks other drivers above this one. It doesn't say how old the driver is.">No date</span>`;
 const textMatch = (r, q) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase());
 
 /* ---------- download actions ----------
@@ -674,7 +676,7 @@ function renderUpdates(el) {
   table($('#t-cat', el), catRows, [
     {k:'Status',label:'Status',sort:d => crank(d.Catalog.Status),render:d => statusBadge(d.Catalog.Status)},
     {k:'Name',label:'Device'},
-    {k:'Version',label:'Installed',render:d => `<span class="mono">${esc(d.Version || '—')}</span><div class="muted">${esc(d.Date || '')}</div>`},
+    {k:'Version',label:'Installed',render:d => `<span class="mono">${esc(d.Version || '—')}</span>${d.Date ? `<div class="muted">${esc(d.Date)}</div>` : d.DateUnset ? `<div>${unsetDate(d.DateUnset)}</div>` : ''}`},
     {k:'Fam',label:'Newest (same family)',render:d => cl(d.Catalog.FamilyLatest, d)},
     {k:'All',label:'Newest overall',render:d => !d.Catalog.NewestOverall ? '<span class="muted">—</span>' : (!d.Catalog.FamilyLatest || d.Catalog.NewestOverall.Version !== d.Catalog.FamilyLatest.Version) ? cl(d.Catalog.NewestOverall, d) : '<span class="muted">same</span>'},
     {k:'Exact',label:'For this exact board',render:d => cl(d.Catalog.ExactBoardLatest, d)},
@@ -796,7 +798,7 @@ function renderDevices(el) {
       {k:'Name',label:'Device'},{k:'Class',label:'Class'},
       {k:'ChipVendor',label:'Chip / board',render:d => esc(d.ChipVendor || '') + (d.BoardVendorFromSubsys && d.BoardVendorFromSubsys !== d.ChipVendor ? `<div class="muted">board: ${esc(d.BoardVendorFromSubsys)}</div>` : '')},
       {k:'Provider',label:'Driver by'},{k:'Version',label:'Version',cls:'mono'},
-      {k:'Date',label:'Driver date',cls:'nowrap',render:d => d.Date ? `${esc(d.Date)}${d.AgeYears != null && !/^Microsoft/.test(d.Provider || '') ? `<div class="muted">${d.AgeYears} years</div>` : /^Microsoft/.test(d.Provider || '') ? '<div class="muted">Windows inbox</div>' : ''}` : ''},
+      {k:'Date',label:'Driver date',cls:'nowrap',render:d => d.Date ? `${esc(d.Date)}${d.AgeYears != null && !/^Microsoft/.test(d.Provider || '') ? `<div class="muted">${d.AgeYears} years</div>` : /^Microsoft/.test(d.Provider || '') ? '<div class="muted">Windows inbox</div>' : ''}` : d.DateUnset ? unsetDate(d.DateUnset) : ''},
       {k:'Links',label:'Find updates',render:d => linkList(d.Links) + (d.CatalogNote ? `<div class="muted" style="font-size:12px">${esc(d.CatalogNote)}</div>` : '')}
     ], { sortKey: 'Flags', empty: 'No devices match the filter', forceOpen: !!q,
          isOk: d => !arr(d.Flags).some(f => !['NotPresent','Disabled'].includes(f)) && !(d.Catalog && /^(Newer|Vendor driver)/.test(d.Catalog.Status)),

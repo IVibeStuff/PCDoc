@@ -55,7 +55,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference    = 'SilentlyContinue'
-$ToolVersion = '0.4.6'
+$ToolVersion = '0.4.7'
 $script:CollectionNotes = New-Object System.Collections.Generic.List[object]
 
 # ---------------------------------------------------------------------------
@@ -77,6 +77,16 @@ function Invoke-Section([string]$Name, [scriptblock]$Block) {
 function Format-Date($d) {
     if ($null -eq $d -or $d -eq '') { return $null }
     try { return ([datetime]$d).ToString('yyyy-MM-dd') } catch { return [string]$d }
+}
+
+# Some makers deliberately date their driver packages 07/18/1968 (Intel's chipset, ME, serial IO and other
+# "INF-only" packages) so that Windows always ranks a real driver above them. Such a date says nothing about
+# the driver's age: treat any driver date before 1990 as "not set".
+function Get-DriverDate($d) {
+    if ($null -eq $d -or $d -eq '') { return $null }
+    try { $dt = [datetime]$d } catch { return $null }
+    if ($dt.Year -lt 1990) { return $null }
+    return $dt
 }
 function Format-Time($d) {
     if ($null -eq $d -or $d -eq '') { return $null }
@@ -487,7 +497,7 @@ Invoke-Section 'CPU, memory, graphics and disks' {
     })
 
     $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
-        [ordered]@{ Name = $_.Name; DriverVersion = $_.DriverVersion; DriverDate = Format-Date $_.DriverDate
+        [ordered]@{ Name = $_.Name; DriverVersion = $_.DriverVersion; DriverDate = Format-Date (Get-DriverDate $_.DriverDate)
                     PNPDeviceID = $_.PNPDeviceID; Status = $_.Status; Resolution = if ($_.CurrentHorizontalResolution) { "$($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" } else { $null } }
     })
 
@@ -581,7 +591,8 @@ Invoke-Section 'Devices and drivers' {
         $errCode  = if ($e) { [int]$e.ConfigManagerErrorCode } else { $null }
         $present  = if ($e -and $null -ne $e.Present) { [bool]$e.Present } else { [bool]$e }
         $provider = if ($s) { $s.DriverProviderName } else { $null }
-        $drvDate  = if ($s -and $s.DriverDate) { [datetime]$s.DriverDate } else { $null }
+        $drvDate  = if ($s -and $s.DriverDate) { Get-DriverDate $s.DriverDate } else { $null }
+        $dateUnset = if ($s -and $s.DriverDate -and -not $drvDate) { Format-Date $s.DriverDate } else { $null }
         $isHw     = ($bus -match $hardwareBuses) -and -not ($class -match $hideClasses)
         if ($class -eq 'Firmware') { $isHw = $true }
 
@@ -704,7 +715,7 @@ Invoke-Section 'Devices and drivers' {
             DeviceManufacturer = if ($e) { $e.Manufacturer } elseif ($s) { $s.Manufacturer } else { $null }
             ChipVendor = $chipVendor; BoardVendorFromSubsys = $subVendor
             Provider = $provider; Version = if ($s) { $s.DriverVersion } else { $null }
-            Date = Format-Date $drvDate; AgeYears = $ageYears
+            Date = Format-Date $drvDate; DateUnset = $dateUnset; AgeYears = $ageYears
             Inf = if ($s) { $s.InfName } else { $null }; Signer = if ($s) { $s.Signer } else { $null }
             Service = if ($e) { $e.Service } else { $null }
             Status = if ($e) { $e.Status } else { $null }; ErrorCode = $errCode; Problem = $problem
@@ -990,7 +1001,7 @@ if ($CheckWindowsUpdate) {
                 DriverClass = $(if ($isDriver) { $u.DriverClass } else { $null })
                 DriverManufacturer = $(if ($isDriver) { $u.DriverManufacturer } else { $null })
                 DriverModel = $(if ($isDriver) { $u.DriverModel } else { $null })
-                DriverDate = $(if ($isDriver) { Format-Date $u.DriverVerDate } else { $null })
+                DriverDate = $(if ($isDriver) { Format-Date (Get-DriverDate $u.DriverVerDate) } else { $null })
             }
         }
         $pending = @($pending)
@@ -1220,7 +1231,7 @@ Invoke-Section 'Driver install log (setupapi.dev.log)' {
                         $installs.Add([pscustomobject][ordered]@{
                             Date = $(try { ([datetime]::ParseExact(($start -replace '\.\d+$', ''), 'yyyy/MM/dd HH:mm:ss', $null)).ToString('yyyy-MM-ddTHH:mm:ss') } catch { $start })
                             Device = $(if ($dev) { $dev.Name } elseif ($sel.Description) { $sel.Description } else { $inst })
-                            InstanceId = $inst; Version = $sel.Version; DriverDate = $sel.DrvDate; Provider = $(if ($sel.ProviderName) { $sel.ProviderName } else { $sel.Provider })
+                            InstanceId = $inst; Version = $sel.Version; DriverDate = $(if ($sel.DrvDate -and (Get-DriverDate $sel.DrvDate)) { $sel.DrvDate } else { $null }); Provider = $(if ($sel.ProviderName) { $sel.ProviderName } else { $sel.Provider })
                             Inf = $(if ($sel.InfFile) { Split-Path $sel.InfFile -Leaf }); Method = $method })
                     }
                 }
