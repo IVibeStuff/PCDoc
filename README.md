@@ -24,7 +24,6 @@ Get `PCDoc.exe` (or `PCDoc-<version>-win.zip`, which adds the README) from [Rele
 
 **Linux** (Mono): `build/build-linux-mono.sh`.
 
-
 ## License
 
 [MIT](LICENSE)
